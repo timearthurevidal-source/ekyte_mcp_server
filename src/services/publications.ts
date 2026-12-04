@@ -43,6 +43,8 @@ export interface Piece {
   slots?: Slot[];
   /** Todos os arquivos da publicação (lâminas do carrossel, vídeo, capa), na ordem do formulário. */
   media?: MediaFile[];
+  /** Legenda (texto do post), sem HTML. */
+  caption?: string;
 }
 
 export interface MediaFile {
@@ -153,6 +155,22 @@ export function localDateTime(s: unknown): { date: string; time: string } | null
 
 function clean(s: unknown, max = 140): string {
   const t = String(s ?? "").replace(/\s+/g, " ").trim();
+  return t.length > max ? t.slice(0, max - 1).trimEnd() + "…" : t;
+}
+
+/** Texto da legenda: campo descrição da publicação, sem HTML, com quebras de linha preservadas. */
+export function legenda(s: unknown, max = 1200): string {
+  const t = String(s ?? "")
+    .replace(/<br\s*\/?>|<\/(p|div|li)>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
   return t.length > max ? t.slice(0, max - 1).trimEnd() + "…" : t;
 }
 
@@ -334,15 +352,18 @@ export function formToPiece(f: Record<string, any>, task: Record<string, any>): 
     networks,
     status: pieceStatus(published, date, task.situation),
     media: mediaDaPublicacao(f),
+    caption: legenda(f.description) || undefined,
     slots: channels
       .map((c): Slot | null => {
-        const dt = localDateTime(c?.publicationDateStart);
-        if (!dt) return null;
         const url = typeof c?.postUrl === "string" && c.postUrl ? c.postUrl : null;
+        const pub = Boolean(url) || c?.status === 3;
+        // Canal publicado sem data de veiculação: vale a data em que o eKyte registrou a publicação.
+        const dt = localDateTime(c?.publicationDateStart) ?? (pub ? localDateTime(c?.updatedIn) : null);
+        if (!dt) return null;
         return {
           ...dt,
           network: `${c?.channel?.media?.name ?? c?.channel?.name ?? ""}`,
-          published: Boolean(url) || c?.status === 3,
+          published: pub,
           postUrl: url,
         };
       })

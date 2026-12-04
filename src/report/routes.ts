@@ -3,7 +3,7 @@
  *
  *   GET /relatorio/:workspaceId?s=<assinatura>[&atualizar=1]
  *   GET /relatorio/img/:artifactId?s=<assinatura>
- *   GET /agenda/:workspaceId?s=<assinatura do relatório>   (só o que está agendado, com data e hora)
+ *   GET /agenda/:workspaceId?s=<assinatura do relatório>   (agendados e publicados, com busca; &dias=N muda o período dos publicados)
  *
  * Os links são assinados (HMAC) — só quem recebeu o link abre a página,
  * e só as imagens que aparecem nela podem ser baixadas.
@@ -151,7 +151,10 @@ export function registerReportRoutes(app: Express): void {
     try {
       const refresh = req.query.atualizar === "1";
       const report = await getWorkspaceReport(ws, refresh, AGENDA_MAX_AGE_MS);
-      const html = renderAgendaPage(report, { refreshHref: `/agenda/${ws}?s=${req.query.s}&atualizar=1` });
+      // ?dias=N muda quantos dias para trás a lista de publicados mostra (padrão 90).
+      const dias = Number(req.query.dias) || undefined;
+      const extra = dias ? `&dias=${dias}` : "";
+      const html = renderAgendaPage(report, { refreshHref: `/agenda/${ws}?s=${req.query.s}${extra}&atualizar=1`, dias });
       res.setHeader("Cache-Control", "private, max-age=120");
       res.setHeader("X-Robots-Tag", "noindex, nofollow");
       res.type("html").send(html);

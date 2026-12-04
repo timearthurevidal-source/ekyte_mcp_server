@@ -57,6 +57,7 @@ export interface Brand {
 
 import { AUGUSTO_LOGO_ESCURA_PARA_FUNDO_CLARO, AUGUSTO_LOGO_GELO_PARA_FUNDO_ESCURO } from "./logos-augusto.js";
 import { TALST_LOGO_BRANCA, TALST_LOGO_PRETA } from "./logos-talst.js";
+import { LUCIANO_LOGO_PARA_FUNDO_CLARO, LUCIANO_LOGO_PARA_FUNDO_ESCURO } from "./logos-luciano.js";
 
 const HEEBO = "https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&display=swap";
 
@@ -157,7 +158,32 @@ const HASSIF_DELFINO: Brand = {
   },
 };
 
+const LUCIANO_DIEHL: Brand = {
+  nomeCurto: "o Luciano",
+  nomeCompleto: "Luciano Diehl",
+  titulo: "Tudo o que criamos para o Luciano",
+  assinatura: "Conhecimento que interpreta. Liderança que direciona.",
+  // Assinatura "LD." do BrandBook: grafite com detalhes em sálvia no topo, branca no rodapé.
+  logoClara: LUCIANO_LOGO_PARA_FUNDO_CLARO,
+  logoEscura: LUCIANO_LOGO_PARA_FUNDO_ESCURO,
+  logoAltura: { topo: 50, rodape: 58 },
+  icone: "insights",
+  // BrandBook: Raleway (títulos) + Dubai (apoio). A Dubai não está no Google Fonts; a página usa Raleway.
+  fonte: "Raleway",
+  fonteUrl: "https://fonts.googleapis.com/css2?family=Raleway:wght@400;500;600;700;800&display=swap",
+  // Colorimetria do BrandBook: petróleo #02292F, sálvia #667665, grafite #262726, branco.
+  // Os demais tons são variações claras e escuras dessas cores.
+  cores: {
+    marca: "#02292f", marcaEscura: "#02292f", marcaClara: "#edf0ed", marcaLinha: "#d2dad2",
+    tinta: "#262726", cinza: "#55604f", linha: "#e1e5e1", fundo: "#f6f7f6",
+    filtrosFundo: "rgba(246,247,246,.96)", totalLegenda: "#c7d2c7", rodapeTexto: "#c3cfc9",
+    carrossel: "#02292f", estatico: "#667665", video: "#262726", email: "#8c988c", artigo: "#4a5649",
+    publicada: "#02292f", agendada: "#667665", entregue: "#a3afa3", producao: "#c7d2c7",
+  },
+};
+
 export const BRANDS: Record<number, Brand> = {
+  148092: LUCIANO_DIEHL,
   113924: HASSIF_DELFINO,
   113920: BAGUEIRA,
   113919: AUGUSTO_ESTEVES,
