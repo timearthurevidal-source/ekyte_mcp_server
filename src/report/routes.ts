@@ -16,6 +16,7 @@ import { downloadArtifact, getWorkspaceReport, sign, verify, videoSource } from 
 import { companyUrl, getRawClient } from "../services/ekyte-client.js";
 import { renderReportPage } from "./page.js";
 import { renderAgendaPage } from "./agenda.js";
+import { registerDownloadRoutes } from "./download.js";
 
 type Resizer = (buf: Buffer) => Promise<Buffer>;
 let resizer: Resizer | null | undefined;
@@ -142,6 +143,7 @@ export function agendaLink(baseUrl: string, workspaceId: number): string {
 const AGENDA_MAX_AGE_MS = 30 * 60 * 1000;
 
 export function registerReportRoutes(app: Express): void {
+  registerDownloadRoutes(app);
   app.get("/agenda/:ws", async (req: Request, res: Response) => {
     const ws = Number(req.params.ws);
     if (!Number.isInteger(ws) || ws <= 0 || !verify("r", ws, req.query.s)) {

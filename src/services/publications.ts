@@ -50,6 +50,8 @@ export interface Piece {
 export interface MediaFile {
   id: number;
   video: boolean;
+  /** Nome do arquivo no eKyte (para o download). */
+  name?: string;
 }
 
 /** Arquivos de imagem e vídeo anexados à publicação; a capa entra primeiro se não estiver no formulário. */
@@ -62,7 +64,7 @@ export function mediaDaPublicacao(f: Record<string, any>): MediaFile[] {
     const video = VIDEO_EXT.test(n);
     if (!video && !IMAGE_EXT.test(n)) return;
     seen.add(id);
-    out.push({ id, video });
+    out.push({ id, video, name: n || undefined });
   };
   for (const v of Object.values(parseValues(f.values))) {
     if (!Array.isArray(v)) continue;
@@ -72,7 +74,7 @@ export function mediaDaPublicacao(f: Record<string, any>): MediaFile[] {
     const n = `${f.thumbnail?.name ?? ""}`;
     if (VIDEO_EXT.test(n) || IMAGE_EXT.test(n)) {
       seen.add(f.thumbnailId);
-      out.unshift({ id: f.thumbnailId, video: VIDEO_EXT.test(n) });
+      out.unshift({ id: f.thumbnailId, video: VIDEO_EXT.test(n), name: n || undefined });
     }
   }
   return out;

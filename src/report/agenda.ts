@@ -65,16 +65,33 @@ export interface AgendaItem {
   ta: string;     // tarefa
   l: string;      // legenda
   u?: Record<string, string>; // link do post por rede (publicados)
+  z?: string;     // baixar todos os arquivos (.zip), quando há mais de um
 }
 
 /** Quantos dias para trás a lista de publicados mostra, por padrão. */
 export const PUBLICADOS_DIAS = 90;
 
-/** Um arquivo no visualizador: imagem (i miniatura, g grande) ou vídeo (v arquivo, i quadro de capa). */
+/** Um arquivo no visualizador: imagem (i miniatura, g grande) ou vídeo (v arquivo, i quadro de capa); b baixa o original. */
 export interface Midia {
   i: string;
   g?: string;
   v?: string;
+  b: string;
+}
+
+/** Máximo de arquivos num "Baixar tudo" (.zip). */
+export const MAX_ZIP = 40;
+
+/** Link para baixar o arquivo original, com o nome que ele tem no eKyte. */
+export function linkBaixar(id: number, video: boolean, nome?: string): string {
+  const k = video ? "v" : "i";
+  return `/relatorio/baixar/${id}?s=${sign(k, id)}&k=${k}${nome ? `&n=${encodeURIComponent(nome)}` : ""}`;
+}
+
+/** Link para baixar todos os arquivos de uma publicação num .zip. Lista: "i123,v456". */
+export function linkBaixarTudo(files: { id: number; video: boolean }[], titulo: string): string {
+  const lista = files.slice(0, MAX_ZIP).map((f) => `${f.video ? "v" : "i"}${f.id}`).join(",");
+  return `/relatorio/baixar-tudo?a=${lista}&s=${sign("i", `zip:${lista}`)}&n=${encodeURIComponent(titulo.slice(0, 80))}`;
 }
 
 function midiasDaPeca(p: Piece): Midia[] {
@@ -85,12 +102,14 @@ function midiasDaPeca(p: Piece): Midia[] {
         ...(p.imageId ? [{ id: p.imageId, video: false }] : []),
       ];
   return files.map((f) => {
+    const name = "name" in f ? (f as { name?: string }).name : undefined;
+    const b = linkBaixar(f.id, f.video, name);
     if (f.video) {
       const s = sign("v", f.id);
-      return { i: `/relatorio/vthumb/${f.id}?s=${s}`, v: `/relatorio/video/${f.id}?s=${s}` };
+      return { i: `/relatorio/vthumb/${f.id}?s=${s}`, v: `/relatorio/video/${f.id}?s=${s}`, b };
     }
     const s = sign("i", f.id);
-    return { i: `/relatorio/img/${f.id}?s=${s}`, g: `/relatorio/img/${f.id}?s=${s}&g=1` };
+    return { i: `/relatorio/img/${f.id}?s=${s}`, g: `/relatorio/img/${f.id}?s=${s}&g=1`, b };
   });
 }
 
@@ -125,7 +144,9 @@ function agrupar(pieces: Piece[], quer: (s: Slot) => boolean): AgendaItem[] {
     const thumb = p.imageId
       ? `/relatorio/img/${p.imageId}?s=${sign("i", p.imageId)}`
       : m[0]?.i ?? "";
-    const base = { t: p.title, k: p.kind, f: p.format, i: thumb, m, ta: p.taskTitle, l: p.caption ?? "" };
+    const files = p.media && p.media.length ? p.media : [];
+    const z = files.length > 1 ? linkBaixarTudo(files, p.title) : undefined;
+    const base = { t: p.title, k: p.kind, f: p.format, i: thumb, m, ta: p.taskTitle, l: p.caption ?? "", z };
     const daPeca: AgendaItem[] = [];
     for (const s of slots) {
       const ms = minutos(s.time);
@@ -294,6 +315,12 @@ main{padding-block:8px 40px}
 #visor button{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:999px;cursor:pointer;display:grid;place-items:center}
 #visor button:hover{background:rgba(255,255,255,.22)}
 #v-fechar{width:40px;height:40px;font-size:22px;line-height:1;flex:none}
+#visor .barra .tit{order:0} #visor .baixar{order:2} #v-fechar{order:3}
+#visor .baixar{display:inline-flex;align-items:center;gap:6px;flex:none;height:40px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;text-decoration:none;font-size:13.5px;font-weight:600;white-space:nowrap}
+#visor .baixar:hover{background:rgba(255,255,255,.22)}
+#visor .baixar svg,.dl svg{width:15px;height:15px}
+.dl{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:var(--marca);text-decoration:none;border:1px solid var(--linha);border-radius:999px;padding:4px 11px;white-space:nowrap;background:var(--branco)}
+.dl:hover{border-color:var(--marca)}
 #visor .palco{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:12px;padding:0 12px 12px}
 #visor .midia{flex:1;min-width:0;height:100%;display:flex;align-items:center;justify-content:center}
 #visor .midia img,#visor .midia video{max-width:100%;max-height:100%;border-radius:8px;object-fit:contain;background:#000}
@@ -331,6 +358,10 @@ footer .dir{font-size:13px;text-align:right}
   .seta{position:absolute;top:50%;transform:translateY(-50%);z-index:2;background:rgba(0,0,0,.45)!important}
   #v-ant{left:8px} #v-prox{right:8px}
   #visor .palco{position:relative;padding:0 0 12px}
+  #visor .barra{flex-wrap:wrap}
+  #v-fechar{order:1}
+  #visor .barra .tit{flex-basis:calc(100% - 52px)}
+  #visor .baixar .txt-longo{display:none}
   .hora{font-size:17px}
   .filtros{position:static}
   .busca{flex-basis:100%;max-width:none}
@@ -378,7 +409,10 @@ footer .dir{font-size:13px;text-align:right}
 <main class="wrap" id="lista" role="tabpanel" aria-live="polite"></main>
 
 <div id="visor" hidden role="dialog" aria-modal="true" aria-labelledby="v-tit">
-  <div class="barra"><div class="tit" id="v-tit"></div><button type="button" id="v-fechar" aria-label="Fechar">×</button></div>
+  <div class="barra"><div class="tit" id="v-tit"></div><button type="button" id="v-fechar" aria-label="Fechar">×</button>
+    <a class="baixar" id="v-baixar" href="#" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg><span>Baixar<span class="txt-longo"> este arquivo</span></span></a>
+    <a class="baixar" id="v-zip" href="#" download hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg><span>Baixar tudo<span class="txt-longo"> (.zip)</span></span></a>
+  </div>
   <div class="palco">
     <button type="button" class="seta" id="v-ant" aria-label="Anterior">‹</button>
     <div class="midia" id="v-midia"></div>
@@ -398,6 +432,7 @@ var D=${jsonForScript(data)};
 var COR={carrossel:"var(--c-carrossel)",estatico:"var(--c-estatico)",video:"var(--c-video)",email:"var(--c-email)",artigo:"var(--c-artigo)"};
 var LISTAS={ag:D.itens,pub:D.pub};
 var estado={aba:location.hash==="#publicados"?"pub":"ag",dias:0,rede:"",q:""};
+var BAIXA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>';
 var SETA='<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 2h6v6M10 2 3 9"/></svg>';
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function dt(iso){var p=iso.split("-");return new Date(+p[0],+p[1]-1,+p[2])}
@@ -457,6 +492,7 @@ function itemHtml(it,aba,idx,ts){
   var capa=it.i?'<img loading="lazy" alt="" src="'+esc(it.i)+'">':'<div class="thumb vazia" style="width:100%;height:100%;--tc:'+(COR[it.k]||"var(--cinza)")+'"></div>';
   var acoes="";
   if(tem)acoes+='<span class="ver">'+(ehVideo?"Assistir":it.m.length>1?"Ver lâminas":"Ver arte")+' →</span>';
+  if(tem){var dl=it.m.length>1&&it.z?it.z:it.m[0].b;if(dl)acoes+='<a class="dl" href="'+esc(dl)+'" download>'+BAIXA+(it.m.length>1&&it.z?"Baixar tudo":"Baixar")+'</a>'}
   if(aba==="pub"&&it.u){var ks=Object.keys(it.u);ks.forEach(function(r){acoes+='<a class="post" href="'+esc(it.u[r])+'" target="_blank" rel="noopener">'+(ks.length>1?"Ver no "+esc(r):"Ver post")+SETA+'</a>'})}
   return '<article class="item'+(tem?' abre':'')+'"'+(tem?' role="button" tabindex="0" data-i="'+aba+':'+idx+'" aria-label="Ver: '+esc(it.t)+'"':'')+'>'
     +(it.h?'<div class="hora">'+esc(it.h)+'</div>':'<div class="hora sem">'+(aba==="ag"?"Horário a definir":"Sem horário")+'</div>')
@@ -522,6 +558,9 @@ function vMostra(){
   document.getElementById("v-pontos").innerHTML=mais?it.m.map(function(_,i){return'<i class="'+(i===V.pos?"on":"")+'"></i>'}).join(""):"";
   document.getElementById("v-tit").innerHTML=esc(it.t)+'<div class="sub">'+(V.aba==="pub"?"Publicado · ":"")+esc(nomeDia(it.d))+(it.h?" às "+esc(it.h):"")+(it.n.length?" · "+esc(it.n.join(", ")):"")+(mais?" · "+(V.pos+1)+" de "+it.m.length:"")+'</div>';
   document.getElementById("v-leg").textContent=it.l||"";
+  var vb=document.getElementById("v-baixar"),vz=document.getElementById("v-zip");
+  vb.href=m.b||"#";vb.hidden=!m.b;vb.setAttribute("aria-label",mais?"Baixar o arquivo "+(V.pos+1)+" de "+it.m.length:"Baixar o arquivo");
+  vz.href=it.z||"#";vz.hidden=!(mais&&it.z);
   if(mais){var prox=it.m[(V.pos+1)%it.m.length];if(!prox.v){var pre=new Image();pre.src=prox.g||prox.i}}
 }
 function vAbre(ref,orig){var p=String(ref).split(":");V.aba=p[0];V.it=LISTAS[p[0]][+p[1]];V.pos=0;V.volta=orig;if(!V.it||!V.it.m.length)return;visor.hidden=false;document.body.style.overflow="hidden";vMostra();document.getElementById("v-fechar").focus()}
