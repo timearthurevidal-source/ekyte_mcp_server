@@ -101,14 +101,24 @@ export function somaDias(iso: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Minutos desde a meia-noite ("" = sem horário). */
+function minutos(h: string): number | null {
+  const m = /^(\d\d):(\d\d)$/.exec(h);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+
+/** Diferença máxima, em minutos, para canais da mesma publicação contarem como o mesmo horário. */
+const MESMO_HORARIO_MIN = 15;
+
 /**
- * Agrupa os canais de cada publicação em itens: mesma publicação no mesmo dia e horário
- * vira um item só, com as redes juntas.
+ * Agrupa os canais de cada publicação em itens: a mesma publicação no mesmo dia e horário
+ * (até 15 minutos de diferença entre as redes, como 11:10 no Facebook e 11:11 no Instagram)
+ * vira um item só, com as redes juntas e o horário mais cedo.
  */
 function agrupar(pieces: Piece[], quer: (s: Slot) => boolean): AgendaItem[] {
-  const out = new Map<string, AgendaItem>();
+  const out: AgendaItem[] = [];
   for (const p of pieces) {
-    const slots = (p.slots ?? []).filter(quer);
+    const slots = (p.slots ?? []).filter(quer).sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
     if (!slots.length) continue;
     const m = midiasDaPeca(p);
     // Capa: a imagem da capa do eKyte, senão o primeiro arquivo da publicação.
@@ -116,19 +126,29 @@ function agrupar(pieces: Piece[], quer: (s: Slot) => boolean): AgendaItem[] {
       ? `/relatorio/img/${p.imageId}?s=${sign("i", p.imageId)}`
       : m[0]?.i ?? "";
     const base = { t: p.title, k: p.kind, f: p.format, i: thumb, m, ta: p.taskTitle, l: p.caption ?? "" };
+    const daPeca: AgendaItem[] = [];
     for (const s of slots) {
-      const key = `${p.taskId}|${p.formId}|${s.date}|${s.time}`;
-      let hit = out.get(key);
+      const ms = minutos(s.time);
+      let hit = daPeca.find((it) => {
+        if (it.d !== s.date) return false;
+        const mi = minutos(it.h);
+        return mi === null || ms === null ? mi === ms : Math.abs(mi - ms) <= MESMO_HORARIO_MIN;
+      });
       if (!hit) {
         hit = { ...base, d: s.date, h: s.time, n: [] };
-        out.set(key, hit);
+        daPeca.push(hit);
       }
       if (s.network && !hit.n.includes(s.network)) hit.n.push(s.network);
       if (s.postUrl) (hit.u ??= {})[s.network || "Post"] ??= s.postUrl;
     }
+    out.push(...daPeca);
   }
-  for (const it of out.values()) it.n.sort(ordemRede);
-  return [...out.values()];
+  for (const it of out) {
+    it.n.sort(ordemRede);
+    // Botões "Ver no …" na mesma ordem das redes.
+    if (it.u) it.u = Object.fromEntries(Object.entries(it.u).sort(([a], [b]) => ordemRede(a, b)));
+  }
+  return out;
 }
 
 /** Instagram primeiro, depois Facebook, depois as outras em ordem alfabética. */
