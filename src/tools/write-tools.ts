@@ -35,12 +35,14 @@ import {
   UpdateTaskSchema,
   CompleteTaskSchema,
   AddTaskCommentSchema,
+  AddTaskFormsSchema,
   UpdatePhaseSchema,
   ToggleFlowPhaseSchema,
   type CreateTaskInput,
   type UpdateTaskInput,
   type CompleteTaskInput,
   type AddTaskCommentInput,
+  type AddTaskFormsInput,
   type UpdatePhaseInput,
   type ToggleFlowPhaseInput,
   type TaskPhaseFlowItem,
@@ -1090,6 +1092,62 @@ O comentário será adicionado como uma nova mensagem na timeline da tarefa, vis
       } catch (error) {
         return { content: [{ type: "text" as const, text: handleApiError(error) }] };
       }
+    }
+  );
+  // -------- Add Forms (publicações) to Task --------
+  server.registerTool(
+    "ekyte_add_task_forms",
+    {
+      title: "Adicionar Formulários (Publicações) em Tarefa",
+      description: `Cria formulários/publicações dentro de uma tarefa existente (aba "Formulários" do eKyte).
+
+Modelos mais usados (form_id):
+- 14 = Post Vídeo: YouTube
+- 10 = Post Único: Story, Reel, Short, TikTok (usado para cortes/Reels)
+- 1 = Post Único: Feed
+Lista completa: ekyte_raw_get path=/api/companies/{company}/forms
+
+Ex.: podcast = 1 formulário 14 (YouTube) + 3 formulários 10 (Corte 1, 2, 3).`,
+      inputSchema: AddTaskFormsSchema,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
+    },
+    async (params: AddTaskFormsInput) => {
+      const created: string[] = [];
+      const failed: string[] = [];
+      for (const f of params.forms) {
+        const values = JSON.stringify({ form: {}, formId: f.form_id, formName: f.name });
+        const payload: Record<string, unknown> = {
+          ctcTaskId: params.task_id,
+          formId: f.form_id,
+          formName: f.name,
+          values,
+          placementStartDate: f.placement_date ? `${f.placement_date}T08:00:00` : null,
+        };
+        try {
+          const res = await apiPost<Record<string, unknown> | number>(
+            companyV2Url(`ctc-tasks/${params.task_id}/forms`),
+            payload
+          );
+          const id = typeof res === "number" ? res : (res as Record<string, unknown>)?.id ?? "?";
+          created.push(`- #${id} — ${f.name} (modelo ${f.form_id})`);
+        } catch (error) {
+          failed.push(`- ${f.name} (modelo ${f.form_id}): ${handleApiError(error)}`);
+        }
+      }
+      const lines = [
+        created.length ? "# ✅ Formulários criados" : "# ❌ Nenhum formulário criado",
+        "",
+        `- **Tarefa**: #${params.task_id}`,
+        "",
+        ...created,
+      ];
+      if (failed.length) lines.push("", "## Falhas", ...failed);
+      return { content: [{ type: "text" as const, text: lines.join("\n") }] };
     }
   );
   // -------- Create Project --------

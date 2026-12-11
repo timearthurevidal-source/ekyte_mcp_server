@@ -250,6 +250,23 @@ export const AddTaskCommentSchema = z.object({
 
 export type AddTaskCommentInput = z.infer<typeof AddTaskCommentSchema>;
 
+// ============ Add Task Forms (publicações / formulários) ============
+
+export const AddTaskFormsSchema = z.object({
+  task_id: TaskIdSchema,
+  forms: z.array(z.object({
+    form_id: z.number().int().positive()
+      .describe("ID do modelo de formulário. Ex.: 14 = Post Vídeo: YouTube; 10 = Post Único: Story, Reel, Short, TikTok; 1 = Post Único: Feed. Lista completa: ekyte_raw_get path=/api/companies/{company}/forms"),
+    name: z.string().trim().min(1).max(300)
+      .describe("Nome do formulário dentro da tarefa (ex.: 'Corte 1 | Podcast Augusto')"),
+    placement_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()
+      .describe("Data de veiculação (AAAA-MM-DD). Opcional."),
+  }).strict()).min(1).max(20)
+    .describe("Formulários a criar na tarefa (1 a 20)"),
+}).strict();
+
+export type AddTaskFormsInput = z.infer<typeof AddTaskFormsSchema>;
+
 // ============ List Task Types ============
 
 export const ListTaskTypesSchema = z.object({
