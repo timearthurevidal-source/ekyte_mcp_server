@@ -37,6 +37,7 @@ Opcional: `REPORT_SECRET` (assina os links; se mudar, os links antigos param) e 
 | `ekyte_update_phase` | Atualiza fase especifica de uma tarefa | Nao |
 | `ekyte_complete_task` | Marca tarefa como concluida | Sim (irreversivel) |
 | `ekyte_add_task_comment` | Adiciona comentario na tarefa | Nao |
+| `ekyte_add_task_forms` | Cria formularios/publicacoes na tarefa (ex.: 14=YouTube, 10=Reels/Story) | Nao |
 | `ekyte_create_time_entry_with_task` | Aponta horas vinculadas a tarefa | Sim |
 | `ekyte_create_time_entry_without_task` | Aponta horas sem tarefa | Sim |
 | `ekyte_delete_time_entry` | Deleta apontamento de horas | Sim (irreversivel) |
